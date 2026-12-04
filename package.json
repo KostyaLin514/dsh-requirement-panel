@@ -1,6 +1,6 @@
 {
   "name": "dsh-requirement-panel",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "Tie every DSH conversation to one requirement directory: sidebar status tags, a Yunxiao work-item panel, refresh and one-click title normalization.",
   "icon": "./icon.svg",

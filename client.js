@@ -61,7 +61,7 @@ window.__ModuleLoader__.load({
         'panel.button': 'Requirement',
         'panel.title': 'This conversation’s requirement',
         'panel.refresh': 'Refresh',
-        'panel.rename': 'Use the work item title',
+        'panel.rename': 'Tidy title',
         'panel.close': 'Close',
         'panel.loading': 'Reading…',
         'panel.empty': 'This conversation never names a requirement directory.',
@@ -71,8 +71,9 @@ window.__ModuleLoader__.load({
         'panel.failed': 'Yunxiao did not answer; the requirement and repository state below is still current.',
         'panel.assignee': 'Owner {name}',
         'panel.repo': 'Repository',
-        'panel.renamed': 'Renamed to the work item title.',
+        'panel.renamed': 'Title tidied.',
         'panel.renameFailed': 'Rename failed: {message}',
+        'panel.unchanged': 'This title has no bracketed annotation to remove.',
         'panel.updated': 'Updated {time}',
         'panel.others': 'Also mentioned: {list}',
       },
@@ -89,7 +90,7 @@ window.__ModuleLoader__.load({
         'panel.button': '需求',
         'panel.title': '本对话的需求',
         'panel.refresh': '获取最新状态',
-        'panel.rename': '用云效标题重命名',
+        'panel.rename': '整理标题',
         'panel.close': '关闭',
         'panel.loading': '读取中…',
         'panel.empty': '这个对话里没有识别到需求目录。',
@@ -99,8 +100,9 @@ window.__ModuleLoader__.load({
         'panel.failed': '云效没有返回结果；下面的需求与仓库状态仍是最新的。',
         'panel.assignee': '负责人 {name}',
         'panel.repo': '仓库',
-        'panel.renamed': '已改为云效工作项标题。',
+        'panel.renamed': '已去掉标题里的方括号标注。',
         'panel.renameFailed': '重命名失败：{message}',
+        'panel.unchanged': '这个标题里没有可去掉的方括号标注。',
         'panel.updated': '更新于 {time}',
         'panel.others': '另外提到：{list}',
       },
@@ -185,18 +187,15 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The title the rename button installs: the requirement id, then the
-     * conversation's own title without its bracketed prefix.
-     * @param requirement - requirement id, such as `PROJ-123`.
+     * The title the tidy action installs: the conversation's own title without
+     * its bracketed annotations. The requirement number is NOT prefixed: it is
+     * shown as its own tag in the panel instead.
      * @param current - the conversation's current title.
      * @param fallback - the work item title, used when the conversation has none.
-     * @returns the composed title.
+     * @returns the cleaned title, or an empty string when nothing would remain.
      */
-    function requirementTitle(requirement, current, fallback) {
-      const stripped = stripBrackets(current) || stripBrackets(fallback);
-      if (stripped === '') return requirement;
-      if (stripped === requirement || stripped.startsWith(`${requirement} `)) return stripped;
-      return `${requirement} ${stripped}`;
+    function tidyTitle(current, fallback) {
+      return stripBrackets(current) || stripBrackets(fallback);
     }
 
     /** Merge marker: a transient Host failure keeps whatever the row already shows. */
@@ -799,8 +798,7 @@ window.__ModuleLoader__.load({
       }
 
       /**
-       * Rename the panel's Session to `<requirement> <title without brackets>`,
-       * reading both from what the panel already knows.
+       * Rewrite the panel's Session title without its bracketed annotations.
        */
       async function rename() {
         const sessionId = state.sessionId;
@@ -813,7 +811,11 @@ window.__ModuleLoader__.load({
         } catch {
           // A list that cannot be read leaves the work-item title as the source.
         }
-        const title = requirementTitle(item.requirement, current, item.workItem.title);
+        const title = tidyTitle(current, item.workItem.title);
+        if (title === '' || title === current) {
+          set({ note: 'unchanged' });
+          return;
+        }
         set({ note: undefined, error: undefined });
         try {
           const result = await sessions.using(
@@ -865,6 +867,41 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * A tag: a small outlined capsule, the same shape the sidebar uses for its
+     * state word, optionally a link to the work item.
+     * @param props - the tag text, its url, and the state that tints its outline.
+     * @returns the tag.
+     */
+    function Tag({ url, state, children }) {
+      const style = {
+        display: 'inline-flex',
+        alignItems: 'center',
+        height: 20,
+        padding: '0 8px',
+        border: '1px solid var(--dsw-alias-border-l4)',
+        borderRadius: 10,
+        color: 'var(--dsw-alias-label-primary)',
+        fontSize: 12,
+        lineHeight: '18px',
+        fontWeight: 500,
+        whiteSpace: 'nowrap',
+        textDecoration: 'none',
+      };
+      if (state === 'dirty' || state === 'ahead' || state === 'behind') {
+        style.borderColor = panelStateColor(state);
+        style.color = panelStateColor(state);
+      }
+      if (typeof url !== 'string' || url === '') return h('span', { style }, children);
+      return h('a', {
+        href: url,
+        target: '_blank',
+        rel: 'noreferrer',
+        className: 'gb-panel-link',
+        style,
+      }, children);
+    }
+
+    /**
      * One requirement block: the work item, its repository links, and the
      * directory's git state. The actions live in the panel footer.
      * @param props - the item and the locale seat.
@@ -899,16 +936,8 @@ window.__ModuleLoader__.load({
         'data-req-item': requirement,
         style: { padding: '10px 0', borderTop: '1px solid var(--dsw-alias-border-l1)' },
       },
-      h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' } },
-        workItem.url === ''
-          ? h('span', { style: { fontWeight: 600 } }, requirement)
-          : h('a', {
-            href: workItem.url,
-            target: '_blank',
-            rel: 'noreferrer',
-            className: 'gb-panel-link',
-            style: { color: 'var(--dsw-alias-state-business-primary)', fontWeight: 600 },
-          }, requirement),
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+        h(Tag, { url: workItem.url, state: git.state }, requirement),
         rows),
       workItem.title === ''
         ? null
@@ -1017,6 +1046,7 @@ window.__ModuleLoader__.load({
         ? h('p', { style: { margin: '8px 0 0', color: 'var(--dsw-alias-state-error-primary)' } }, state.error)
         : null,
       state.note === 'renamed' ? h('p', { style: { margin: '8px 0 0', ...PANEL_MUTED_STYLE } }, t('panel.renamed')) : null,
+      state.note === 'unchanged' ? h('p', { style: { margin: '8px 0 0', ...PANEL_MUTED_STYLE } }, t('panel.unchanged')) : null,
       state.note === 'renameFailed'
         ? h('p', { style: { margin: '8px 0 0', color: 'var(--dsw-alias-state-error-primary)' } }, t('panel.renameFailed', { message: state.error ?? '' }))
         : null,
