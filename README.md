@@ -61,7 +61,11 @@ see its Git state without leaving the sidebar.
 
 需要 DSH（`>=0.2.2-rc.5`）与 `git`。
 
-**从本地目录安装**（当前方式）：把本仓库放到任意目录，在 DSH 的 **插件 → 添加插件 → 本地目录** 选择它，或在设置里用 `plugin_manager` 安装该路径。安装后出现在 **插件** 列表，标题为「需求面板与 Git 状态标签」。
+```bash
+git clone https://github.com/KostyaLin514/dsh-requirement-panel.git
+```
+
+然后在 DSH 里：**插件 → 添加插件 → 本地目录**，选择克隆下来的目录；或让 agent 用 `plugin_manager` 安装该路径。安装后出现在 **插件** 列表，标题为「需求面板与 Git 状态标签」。
 
 ## 配置
 
