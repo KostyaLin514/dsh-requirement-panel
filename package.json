@@ -2,7 +2,7 @@
   "name": "dsh-requirement-panel",
   "version": "1.0.1",
   "type": "module",
-  "description": "Tie every DSH conversation to one requirement directory: sidebar status tags, a Yunxiao work-item panel, refresh and one-click title normalization.",
+  "description": "Tie every DSH conversation to one requirement directory: sidebar status tags, a Yunxiao work-item panel, refresh, and title cleanup.",
   "icon": "./icon.svg",
   "exports": {
     ".": "./index.js",
@@ -43,5 +43,13 @@
   ],
   "engines": {
     "dsh": ">=0.2.2-rc.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KostyaLin514/dsh-requirement-panel.git"
+  },
+  "homepage": "https://github.com/KostyaLin514/dsh-requirement-panel#readme",
+  "bugs": {
+    "url": "https://github.com/KostyaLin514/dsh-requirement-panel/issues"
   }
 }
