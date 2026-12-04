@@ -1,0 +1,104 @@
+# dsh-requirement-panel
+
+Tie every DeepSeek Harness conversation to **one requirement directory** — and
+see its Git state without leaving the sidebar.
+
+首版围绕 **云效（Yunxiao）+ Git 仓库**：侧栏给每个对话打上该需求目录的提交状态，标题栏一张浮窗显示云效工作项，一键刷新、一键规范标题。后续适配 GitLab / Jira / Linear 等协作工具。
+
+---
+
+## 解决什么问题
+
+如果一个仓库按"一个需求一个目录"组织（例如 `reqs/PROJ-123/requirement.md`），你会遇到两件事：
+
+- 侧栏几十个对话长得一样，看不出**哪个需求还有没提交的改动**；
+- 想知道需求状态、负责人、仓库地址，得切出去查云效。
+
+这个插件把这两件事放回侧栏和标题栏：状态按**需求目录**算（不是整个仓库），需求信息来自**云效工作项**。
+
+## 功能
+
+### 1. 侧栏状态标签（按需求，不按项目）
+
+| 标签 | 含义（该需求目录内） |
+|---|---|
+| 待提交 Dirty | 目录里有未提交改动（含未跟踪文件） |
+| 待推送 Unpushed | 目录干净，但有涉及它的提交还没推送 |
+| 待拉取 Behind | 目录干净，但上游有涉及它的提交 |
+| 无变更 Clean | 目录内没有要提交、推送或拉取的改动 |
+
+鼠标悬停行时用一句话带出编号、数量与分支；同一个仓库里两个不同需求的对话会显示不同状态。
+
+### 2. 需求浮窗（标题栏右上角）
+
+- 云效工作项：**编号**（可点跳转）、**状态**、**负责人**、标题
+- 工作项描述里的**仓库地址链接**（Codeup / GitLab / GitHub / Gitee）
+- 该需求目录的 Git 状态
+- 底部两个图标：**刷新**（同时刷新云效单与工作区）、**重命名**，右侧显示更新时间
+
+### 3. 一键规范标题
+
+把对话标题改成 `需求编号 + 原标题去掉方括号标注`：
+
+| 原标题 | 点击后 |
+|---|---|
+| `【示例】新增导出功能` | `PROJ-123 模型管理新增 Azure` |
+| `【需求】写一个 [草稿] 需求` | `PROJ-123 写一个 需求` |
+| `PROJ-123 已是这个标题` | 不变，不重复加编号 |
+
+去掉的是 `【…】`、`[…]`、`〔…〕`、`［…］`；圆括号内容保留。
+
+## 判定"这个对话是哪个需求"
+
+两道判据，都可复核：
+
+1. **仓库历史里最新一条点名需求的提交**。按仓库规范，提交主题形如 `docs(req PROJ-123): …`；主题没写编号时，退而看这次提交改了哪些 `<需求目录>/<编号>/` 文件。
+2. **该编号必须出现在这个对话自己的日志里**（消息或工具调用里引用过 `reqs/<编号>/…`）。没有这一条，几个月前的老对话会被"最新提交"带跑。
+
+都不满足时，才退回"这个对话里提及次数最多"的编号。想核对：面板上的编号 == `git log --oneline | grep 'docs(req'` 的第一条。
+
+## 安装
+
+需要 DSH（`>=0.2.2-rc.5`）与 `git`。
+
+**从本地目录安装**（当前方式）：把本仓库放到任意目录，在 DSH 的 **插件 → 添加插件 → 本地目录** 选择它，或在设置里用 `plugin_manager` 安装该路径。安装后出现在 **插件** 列表，标题为「需求面板与 Git 状态标签」。
+
+## 配置
+
+所有键可选，写在 profile 的 `cordis.patch.yml`（按 id 覆盖插件行）：
+
+```yaml
+- id: requirement-panel
+  name: dsh-requirement-panel
+  config:
+    requirementsDir: reqs   # 每个需求一个子目录，名字 = 需求编号
+    projects: []            # 只给这些工作区加标签（目录名或绝对路径）；空 = 所有 Git 仓库
+    showClean: true         # 是否显示「无变更」；嫌吵可设 false
+    refreshMs: 15000        # 轮询间隔
+    cacheMs: 3000           # 工作区 git 结果复用时长
+    gitTimeoutMs: 4000      # 单次 git 进程超时
+    # 以下留空即可：PAT 复用 profile 里 yunxiao MCP 行的 token，组织由 token 自动发现
+    apiBase: https://openapi-rdc.aliyuncs.com
+    organizationId: ''
+    token: ''
+```
+
+云效凭据：默认复用 DSH 里已有的 `yunxiao` MCP 行（`@deepseek-ai/dsh-mcp-client`）的 `Authorization`，并用同一 token 调 `/oapi/v1/platform/user` 取得 `lastOrganization`。想单独指定就填 `token` / `organizationId`；换 token 只改 MCP 那一行。
+
+## 隐私与边界
+
+- **只读**：只跑 `git status` / `git log`，从不提交、推送、拉取、fetch。
+- **本地**：唯一的网络请求是云效 OpenAPI（用你自己的 PAT，读你有权限的工作项）；不向任何第三方发送数据。
+- **读取会话日志**：每个对话读一次（缓存 10 分钟），这是"对话 → 需求"绑定的唯一依据。
+- 成本与对话数量无关：每轮每个工作区各跑一次 `status` + 两次 `log`（+ 一次历史）。
+- 非 Git 目录、没提到需求目录的对话、纯代码探索子代理：都不显示标签。
+
+## 路线图
+
+- 把工作项读取抽成 provider：`yunxiao`（已实现），计划 `gitlab-issues`、`jira`、`linear`。
+- 需求编号识别规则可配置（不只 `reqs/` 前缀与 `ABC-123` 形态）。
+- 发布到 npm 与插件市场。
+
+## License
+
+MIT © 2026 Leon Lin

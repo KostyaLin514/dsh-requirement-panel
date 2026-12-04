@@ -1,0 +1,21 @@
+# Git badge bundle.
+#
+# Host half: the authenticated route `GET /api/git-badge/status`, which resolves
+# each Session's requirement directory from its own log and reads the Workspace's
+# git output for every requirement directory at most once per poll.
+# Client half: the Session row's trailing tag and its hover-card line.
+#
+# Optional row config (all keys are optional; defaults shown):
+#
+#   requirementsDir: reqs  # directory under a Workspace holding one dir per requirement
+#   projects: []           # workspace names or absolute paths to badge; empty = every Git repo
+#   showClean: true        # draw the tag when there is nothing to commit, push, or pull
+#   refreshMs: 15000       # how often the browser asks again
+#   cacheMs: 3000          # how long one Workspace's git output is reused
+#   gitTimeoutMs: 4000     # deadline for one child process
+#   apiBase: https://openapi-rdc.aliyuncs.com  # Yunxiao OpenAPI origin
+#   organizationId: ''     # default: discovered from the token
+#   token: ''              # default: the PAT used by the profile's yunxiao MCP row
+- insert:
+    - id: requirement-panel
+      name: 'dsh-requirement-panel'
