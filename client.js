@@ -61,7 +61,7 @@ window.__ModuleLoader__.load({
         'panel.button': 'Requirement',
         'panel.title': 'This conversation’s requirement',
         'panel.refresh': 'Refresh',
-        'panel.rename': 'Tidy title',
+        'panel.rename': 'Use the work item title',
         'panel.close': 'Close',
         'panel.loading': 'Reading…',
         'panel.empty': 'This conversation never names a requirement directory.',
@@ -71,9 +71,9 @@ window.__ModuleLoader__.load({
         'panel.failed': 'Yunxiao did not answer; the requirement and repository state below is still current.',
         'panel.assignee': 'Owner {name}',
         'panel.repo': 'Repository',
-        'panel.renamed': 'Title tidied.',
+        'panel.renamed': 'Renamed to the work item title.',
         'panel.renameFailed': 'Rename failed: {message}',
-        'panel.unchanged': 'This title has no bracketed annotation to remove.',
+        'panel.unchanged': 'This conversation already has that title.',
         'panel.updated': 'Updated {time}',
         'panel.others': 'Also mentioned: {list}',
       },
@@ -90,7 +90,7 @@ window.__ModuleLoader__.load({
         'panel.button': '需求',
         'panel.title': '本对话的需求',
         'panel.refresh': '获取最新状态',
-        'panel.rename': '整理标题',
+        'panel.rename': '用云效标题重命名',
         'panel.close': '关闭',
         'panel.loading': '读取中…',
         'panel.empty': '这个对话里没有识别到需求目录。',
@@ -100,9 +100,9 @@ window.__ModuleLoader__.load({
         'panel.failed': '云效没有返回结果；下面的需求与仓库状态仍是最新的。',
         'panel.assignee': '负责人 {name}',
         'panel.repo': '仓库',
-        'panel.renamed': '已去掉标题里的方括号标注。',
+        'panel.renamed': '已改为云效工作项标题（去掉方括号标注）。',
         'panel.renameFailed': '重命名失败：{message}',
-        'panel.unchanged': '这个标题里没有可去掉的方括号标注。',
+        'panel.unchanged': '这个对话已经是这个标题了。',
         'panel.updated': '更新于 {time}',
         'panel.others': '另外提到：{list}',
       },
@@ -187,15 +187,16 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The title the tidy action installs: the conversation's own title without
-     * its bracketed annotations. The requirement number is NOT prefixed: it is
-     * shown as its own tag in the panel instead.
+     * The title the rename action installs: the Yunxiao work item's subject
+     * without its bracketed annotations, and without the requirement number
+     * (that lives in its own tag). The conversation's own title is only the
+     * fallback, for when the work item title is unavailable or empty.
+     * @param workItemTitle - the work item subject.
      * @param current - the conversation's current title.
-     * @param fallback - the work item title, used when the conversation has none.
-     * @returns the cleaned title, or an empty string when nothing would remain.
+     * @returns the cleaned title, or an empty string when nothing is usable.
      */
-    function tidyTitle(current, fallback) {
-      return stripBrackets(current) || stripBrackets(fallback);
+    function renameTitle(workItemTitle, current) {
+      return stripBrackets(workItemTitle) || stripBrackets(current);
     }
 
     /** Merge marker: a transient Host failure keeps whatever the row already shows. */
@@ -815,7 +816,8 @@ window.__ModuleLoader__.load({
       }
 
       /**
-       * Rewrite the panel's Session title without its bracketed annotations.
+       * Rename the panel's Session to the work item subject, without its
+       * bracketed annotations and without the requirement number.
        */
       async function rename() {
         const sessionId = state.sessionId;
@@ -828,7 +830,7 @@ window.__ModuleLoader__.load({
         } catch {
           // A list that cannot be read leaves the work-item title as the source.
         }
-        const title = tidyTitle(current, item.workItem.title);
+        const title = renameTitle(item.workItem.title, current);
         if (title === '' || title === current) {
           set({ note: 'unchanged' });
           return;
