@@ -515,8 +515,17 @@ window.__ModuleLoader__.load({
         h('span', { style: HOVER_TEXT_STYLE }, lineOf(record, t)));
     }
 
+    /** The requirement number's tag: quiet, neutral, and the same shape as the state tag. */
+    const REQUIREMENT_TAG_STYLE = {
+      ...TAG_STYLE,
+      padding: '0 5px',
+      borderColor: 'var(--dsw-alias-border-l4)',
+      color: 'var(--dsw-alias-label-secondary)',
+      fontWeight: 500,
+    };
+
     /**
-     * The sidebar tag.
+     * The sidebar tags: the requirement number, then the state word.
      *
      * The row hides this strip while the row is hovered or has keyboard focus,
      * so no tooltip could ever be reached here: the hover card is the one place
@@ -529,13 +538,21 @@ window.__ModuleLoader__.load({
       const record = useBadge(props);
       if (record === undefined) return null;
       return h('span', {
+        'data-git-badge-tags': '',
+        style: { display: 'inline-flex', alignItems: 'center', gap: 4 },
+      },
+      record.requirement === undefined ? null : h('span', {
+        'data-git-requirement': record.requirement,
+        style: REQUIREMENT_TAG_STYLE,
+      }, record.requirement),
+      h('span', {
         'data-git-badge': record.state,
         style: {
           ...TAG_STYLE,
           color: BADGE_COLORS[record.state],
           borderColor: BADGE_BORDERS[record.state],
         },
-      }, t(BADGE_KEYS[record.state]));
+      }, t(BADGE_KEYS[record.state])));
     }
 
 
@@ -887,10 +904,9 @@ window.__ModuleLoader__.load({
         whiteSpace: 'nowrap',
         textDecoration: 'none',
       };
-      if (state === 'dirty' || state === 'ahead' || state === 'behind') {
-        style.borderColor = panelStateColor(state);
-        style.color = panelStateColor(state);
-      }
+      // `state` stays part of the contract so a tag can be tinted later; today
+      // the state word below the title already carries the colour.
+      void state;
       if (typeof url !== 'string' || url === '') return h('span', { style }, children);
       return h('a', {
         href: url,
