@@ -617,11 +617,12 @@ export function apply(ctx, config) {
       // remembered as a settled answer: the next poll tries again.
       return { value: [], failed: true }
     }
-    // Ranked, so the badge can use the first and the panel can list the rest.
+    // Ranked with counts: the dominant mention decides, and equal counts fall
+    // to the newest naming commit.
     const ranked = Object.entries(counts)
       .sort((left, right) => right[1] - left[1])
       .slice(0, MAX_REQUIREMENTS_PER_SESSION)
-      .map(([id]) => id)
+      .map(([id, count]) => ({ id, count }))
     return { value: ranked, failed: false }
   }
 
@@ -665,21 +666,30 @@ export function apply(ctx, config) {
    * @returns the wire record for that row, or undefined to leave it pending.
    */
   /**
-   * The requirement one conversation is about: the newest commit in the
-   * repository that names a requirement the conversation itself mentioned.
-   * Mentions only break ties when no commit names a requirement they share.
-   * @param known - the conversation's ranked mentions.
-   * @param workspaceFacts - the Workspace's git facts, or undefined.
+   * The requirement one conversation is about.
+   *
+   * The conversation's own evidence decides: the `reqs/<id>/` directory it
+   * mentions most. The repository's commit order only breaks an exact tie,
+   * because a global "newest naming commit" would let an incidental mention
+   * override the requirement the conversation actually wrote.
+   * @param known - the conversation's ranked mentions with counts.
+   * @param workspaceFacts - the Workspace's git facts, or undefined when the
+   * Workspace is not a Git repository (then it has no requirement directories).
    * @returns the requirement id, or undefined when the conversation has none.
    */
   const primaryOf = (known, workspaceFacts) => {
     const mentions = known?.value ?? []
     if (mentions.length === 0) return undefined
-    const order = workspaceFacts?.requirementOrder ?? []
+    if (workspaceFacts === undefined) return undefined
+    const [top] = mentions
+    if (top === undefined) return undefined
+    const ties = mentions.filter(mention => mention.count === top.count)
+    if (ties.length === 1) return top.id
+    const order = workspaceFacts.requirementOrder ?? []
     for (const id of order) {
-      if (mentions.includes(id)) return id
+      if (ties.some(mention => mention.id === id)) return id
     }
-    return mentions[0]
+    return top.id
   }
 
   /**
@@ -941,7 +951,7 @@ export function apply(ctx, config) {
       known = requirementOf(sessionId)
     }
     if (known === undefined) return sendJson(200, { ok: true, pending: true, items: [], others: [] })
-    const ids = known.value ?? []
+    const ids = (known.value ?? []).map(mention => mention.id)
     if (ids.length === 0) return sendJson(200, { ok: true, pending: false, items: [], others: [] })
     // One conversation writes one requirement; the newest commit that names a
     // requirement it mentioned decides which. The rest are only mentions.
